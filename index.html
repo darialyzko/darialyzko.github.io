@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="uk" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Самоорганізована Критичність: Симулятор Пожеж</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        slate: { 850: '#131b2e', 950: '#070a12' }
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #070a12; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-rose-500 selection:text-white">
+
+    <!-- Header -->
+    <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 sticky top-0 z-50 px-4 lg:px-8 py-3 flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 via-rose-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-rose-500/20">
+                <i class="fa-solid fa-fire-flame-curved text-slate-950 text-xl"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-base md:text-lg tracking-tight text-white flex items-center gap-2">
+                    Self-Organized Criticality <span class="text-xs px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30">Veritasium SOC Model</span>
+                </h1>
+                <p class="text-xs text-slate-400">Симуляція росту лісу, точкових блискавок та логарифмічного закону пожеж</p>
+            </div>
+        </div>
+        <div class="flex items-center space-x-2">
+            <button id="infoBtn" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition flex items-center gap-2 border border-slate-700/60">
+                <i class="fa-solid fa-circle-info text-amber-400"></i>
+                <span class="hidden sm:inline">Про модель</span>
+            </button>
+            <button id="fullscreenBtn" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition border border-slate-700/60" title="На весь екран">
+                <i class="fa-solid fa-expand text-xs"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Column: Simulation Grid & Controls -->
+        <section class="lg:col-span-6 flex flex-col gap-5">
+            
+            <!-- Grid Card -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 md:p-5 shadow-2xl flex flex-col items-center relative">
+                <div class="w-full flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2">
+                        <span class="relative flex h-2.5 w-2.5">
+                          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                          <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span>
+                        </span>
+                        <h2 class="font-semibold text-xs md:text-sm text-slate-200">Сітка лісу (100x100 Grid)</h2>
+                    </div>
+                    <div class="text-[11px] text-slate-400 flex items-center gap-3">
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-emerald-500/60 border border-emerald-500"></span> Дерева</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-amber-400 shadow-[0_0_8px_#f59e0b]"></span> Вогонь</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-cyan-300 shadow-[0_0_8px_#06b6d4]"></span> Блискавка</span>
+                    </div>
+                </div>
+
+                <!-- Forest Canvas Container -->
+                <div class="w-full aspect-square max-w-[440px] bg-slate-950 rounded-xl overflow-hidden border border-slate-800/80 shadow-2xl relative flex items-center justify-center">
+                    <canvas id="forestCanvas" class="w-full h-full block"></canvas>
+                </div>
+
+                <!-- Simulation Realtime Stats -->
+                <div class="w-full grid grid-cols-3 gap-2.5 mt-4 pt-3 border-t border-slate-800/80 text-center">
+                    <div class="bg-slate-950/70 rounded-xl p-2 border border-slate-800/60">
+                        <div class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Густота лісу</div>
+                        <div id="statDensity" class="text-base font-bold text-emerald-400 font-mono mt-0.5">0.0%</div>
+                    </div>
+                    <div class="bg-slate-950/70 rounded-xl p-2 border border-slate-800/60">
+                        <div class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Кроки (Ticks)</div>
+                        <div id="statSteps" class="text-base font-bold text-slate-200 font-mono mt-0.5">0</div>
+                    </div>
+                    <div class="bg-slate-950/70 rounded-xl p-2 border border-slate-800/60">
+                        <div class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Зареєстровано пожеж</div>
+                        <div id="statFires" class="text-base font-bold text-amber-400 font-mono mt-0.5">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Controls Panel -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 md:p-5 shadow-2xl flex flex-col gap-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-semibold text-xs md:text-sm text-slate-200 flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-rose-400"></i> Параметри моделі
+                    </h3>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="setPreset('critical')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-emerald-400 border border-slate-700" title="p=0.0130, f=0.00002">Критичний</button>
+                        <button onclick="setPreset('sparse')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-blue-400 border border-slate-700">Рідкий</button>
+                        <button onclick="setPreset('dense')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-amber-400 border border-slate-700">Густий</button>
+                    </div>
+                </div>
+
+                <!-- Play/Pause & Actions -->
+                <div class="flex items-center gap-2.5">
+                    <button id="playBtn" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs md:text-sm transition shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2">
+                        <i id="playIcon" class="fa-solid fa-play"></i>
+                        <span id="playText">Старт</span>
+                    </button>
+                    <button id="stepBtn" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-xs md:text-sm transition border border-slate-700/60 flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-forward-step"></i> Крок
+                    </button>
+                    <button id="resetBtn" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-rose-900/30 text-slate-200 hover:text-rose-300 font-medium text-xs md:text-sm transition border border-slate-700/60 flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-rotate-right"></i> Скидання
+                    </button>
+                </div>
+
+                <!-- Sliders -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1 border-t border-slate-800/80">
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-400 font-medium">Ріст дерев (p):</span>
+                            <span id="pVal" class="text-emerald-400 font-mono font-bold">0.0130</span>
+                        </div>
+                        <input id="pSlider" type="range" min="0.0001" max="0.05" step="0.0001" value="0.0130" class="w-full accent-emerald-500 bg-slate-800 rounded-lg h-1.5 cursor-pointer">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-400 font-medium">Удар блискавки (f):</span>
+                            <span id="fVal" class="text-amber-400 font-mono font-bold">0.000020</span>
+                        </div>
+                        <input id="fSlider" type="range" min="0.000001" max="0.0005" step="0.000001" value="0.00002" class="w-full accent-amber-500 bg-slate-800 rounded-lg h-1.5 cursor-pointer">
+                    </div>
+                </div>
+
+                <!-- Speed Slider -->
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <span class="text-slate-400 font-medium">Швидкість анімації:</span>
+                        <span id="speedVal" class="text-slate-300 font-mono font-bold">6 кроків/с</span>
+                    </div>
+                    <input id="speedSlider" type="range" min="1" max="60" step="1" value="6" class="w-full accent-rose-500 bg-slate-800 rounded-lg h-1.5 cursor-pointer">
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- Right Column: Log-Log Scale Graph -->
+        <section class="lg:col-span-6 flex flex-col gap-5">
+            
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 md:p-5 shadow-2xl flex flex-col flex-1 relative min-h-[480px]">
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <h2 class="font-semibold text-xs md:text-sm text-slate-200 flex items-center gap-2">
+                            <i class="fa-solid fa-chart-line text-indigo-400"></i> Графік Логарифму (Log-Log Scale)
+                        </h2>
+                        <p class="text-[11px] text-slate-400">Пряма лінія доводить стаціонарний критичний стан системи (Power Law)</p>
+                    </div>
+                    <button id="clearGraphBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 border border-slate-700 transition">
+                        Очистити
+                    </button>
+                </div>
+
+                <!-- Graph Canvas -->
+                <div class="flex-1 w-full bg-slate-950 rounded-xl overflow-hidden border border-slate-800 relative flex items-center justify-center p-2 min-h-[360px]">
+                    <canvas id="graphCanvas" class="w-full h-full block"></canvas>
+                </div>
+
+                <!-- Graph Legend and Statistics -->
+                <div class="mt-3 grid grid-cols-2 gap-2 text-[11px] text-slate-400 px-1 border-t border-slate-800/80 pt-2.5">
+                    <div class="flex items-center gap-3">
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_6px_#f43f5e]"></span> Дані пожеж</span>
+                        <span class="flex items-center gap-1.5"><span class="w-4 h-0.5 bg-amber-400 inline-block"></span> Регресія</span>
+                    </div>
+                    <div class="text-right font-mono text-amber-400">
+                        <span id="maxFireSizeLabel">Макс. пожежа: 0</span>
+                    </div>
+                    <div class="col-span-2 flex justify-between font-mono text-[11px] text-slate-400 mt-1">
+                        <span>Нахил прямої (&alpha;): <strong id="slopeLabel" class="text-indigo-400">0.00</strong></span>
+                        <span class="text-emerald-400 font-sans">Степовий закон (Power Law)</span>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Info Modal -->
+    <div id="infoModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative flex flex-col gap-4">
+            <button id="closeModalBtn" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-rose-500/20 flex items-center justify-center text-rose-400">
+                    <i class="fa-solid fa-fire text-lg"></i>
+                </div>
+                <h3 class="font-bold text-lg text-white">Самоорганізована Критичність (SOC)</h3>
+            </div>
+            <div class="text-xs text-slate-300 space-y-3 leading-relaxed">
+                <p>
+                    Як пояснюється у відео <strong>Veritasium</strong>, симуляція лісових пожеж ілюструє концепцію <strong>Self-Organized Criticality</strong> (модель Дросслера-Швабла).
+                </p>
+                <p>
+                    <strong>Як працює система:</strong>
+                    <br>1. Дерева ростуть на порожніх місцях з ймовірністю <i>p</i>.
+                    <br>2. Блискавка влучає у випадкову клітинку з ймовірністю <i>f</i>.
+                    <br>3. Якщо блискавка влучає в дерево, воно займається та підпалює всі сусідні дерева ланцюговою реакцією.
+                </p>
+                <p>
+                    <strong>Головний висновок (Графік):</strong> 
+                    При зборі статистики розмірів пожеж ($S$) та їхньої частоти ($N(S)$) у логарифмічному масштабі ($\log_{10}(S)$ від $\log_{10}(N(S))$) точки шикуються в <strong>чітку пряму лінію</strong>. Це підтверджує, що малі та масштабні катастрофи підкоряються єдиному степеневому закону (Power Law).
+                </p>
+            </div>
+            <button id="closeModalFooter" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm transition mt-2">
+                Зрозуміло
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Grid setup
+        const GRID_SIZE = 100;
+        // States: 0 - Empty, 1 - Tree, 2 - Burning
+        let grid = new Array(GRID_SIZE).fill(0).map(() => new Array(GRID_SIZE).fill(0));
+        let fireGlow = new Array(GRID_SIZE).fill(0).map(() => new Array(GRID_SIZE).fill(0));
+
+        // Active Lightnings: list of { r, c, timer }
+        let activeLightnings = [];
+
+        // Active Fire Tracking
+        let activeClusterMap = new Array(GRID_SIZE).fill(0).map(() => new Array(GRID_SIZE).fill(-1));
+        let fireClusters = {}; // clusterId -> size counter
+
+        // Global Simulation Counters
+        let isRunning = false;
+        let animationId = null;
+        let stepCount = 0;
+        let totalFiresCount = 0;
+        let fireSizesHistory = {}; // Size -> Frequency
+        let maxRecordedSize = 0;
+
+        // Model Parameters (Set to requested initial values)
+        let p = 0.0130;        // Growth probability
+        let f = 0.00002;       // Lightning probability
+        let fps = 6;           // Steps per second
+        let lastFrameTime = 0;
+
+        // Canvases
+        const forestCanvas = document.getElementById('forestCanvas');
+        const forestCtx = forestCanvas.getContext('2d');
+        const graphCanvas = document.getElementById('graphCanvas');
+        const graphCtx = graphCanvas.getContext('2d');
+
+        // UI Controls
+        const playBtn = document.getElementById('playBtn');
+        const playIcon = document.getElementById('playIcon');
+        const playText = document.getElementById('playText');
+        const stepBtn = document.getElementById('stepBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const clearGraphBtn = document.getElementById('clearGraphBtn');
+
+        const pSlider = document.getElementById('pSlider');
+        const fSlider = document.getElementById('fSlider');
+        const speedSlider = document.getElementById('speedSlider');
+        const pVal = document.getElementById('pVal');
+        const fVal = document.getElementById('fVal');
+        const speedVal = document.getElementById('speedVal');
+
+        const statDensity = document.getElementById('statDensity');
+        const statSteps = document.getElementById('statSteps');
+        const statFires = document.getElementById('statFires');
+        const maxFireSizeLabel = document.getElementById('maxFireSizeLabel');
+        const slopeLabel = document.getElementById('slopeLabel');
+
+        const infoBtn = document.getElementById('infoBtn');
+        const infoModal = document.getElementById('infoModal');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+        const closeModalFooter = document.getElementById('closeModalFooter');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+
+        // Initialize / Reset Grid
+        function initGrid() {
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    grid[r][c] = Math.random() < 0.35 ? 1 : 0;
+                    fireGlow[r][c] = 0;
+                    activeClusterMap[r][c] = -1;
+                }
+            }
+            activeLightnings = [];
+            fireClusters = {};
+            stepCount = 0;
+            totalFiresCount = 0;
+            fireSizesHistory = {};
+            maxRecordedSize = 0;
+
+            updateStats();
+            renderForest();
+            renderGraph();
+        }
+
+        // Set Presets
+        window.setPreset = function(type) {
+            if (type === 'critical') { p = 0.0130; f = 0.00002; }
+            else if (type === 'sparse') { p = 0.0030; f = 0.00008; }
+            else if (type === 'dense') { p = 0.0350; f = 0.000005; }
+            pSlider.value = p;
+            fSlider.value = f;
+            pVal.textContent = p.toFixed(4);
+            fVal.textContent = f.toFixed(6);
+        };
+
+        // Execute one step of simulation
+        function simulationStep() {
+            stepCount++;
+
+            // 1. Decay visual fire intensity & lightnings
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    if (fireGlow[r][c] > 0) fireGlow[r][c]--;
+                }
+            }
+            activeLightnings = activeLightnings.filter(l => {
+                l.timer--;
+                return l.timer > 0;
+            });
+
+            // Prepare next state grid
+            let nextGrid = grid.map(row => [...row]);
+            let nextClusterMap = activeClusterMap.map(row => [...row]);
+
+            // Track fires actively progressing in this tick
+            let activeClusterIdsInThisTick = new Set();
+
+            // 2. Propagate Fire Front (State 2)
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    if (grid[r][c] === 2) {
+                        const clusterId = activeClusterMap[r][c];
+                        activeClusterIdsInThisTick.add(clusterId);
+
+                        nextGrid[r][c] = 0; // Ash/Destroyed
+                        nextClusterMap[r][c] = -1;
+                        fireGlow[r][c] = 3; // Flame glow duration
+
+                        // Check 4 neighbors
+                        const neighbors = [[r-1, c], [r+1, c], [r, c-1], [r, c+1]];
+                        for (let [nr, nc] of neighbors) {
+                            if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE) {
+                                if (grid[nr][nc] === 1 && nextGrid[nr][nc] !== 2) {
+                                    nextGrid[nr][nc] = 2; // Ignite tree
+                                    nextClusterMap[nr][nc] = clusterId;
+                                    if (fireClusters[clusterId] !== undefined) {
+                                        fireClusters[clusterId]++;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Check completed fires (clusters that no longer have burning cells)
+            for (let clusterId in fireClusters) {
+                let idNum = parseInt(clusterId);
+                if (!activeClusterIdsInThisTick.has(idNum)) {
+                    // Fire finished! Record size
+                    let finalSize = fireClusters[clusterId];
+                    if (finalSize > 0) {
+                        totalFiresCount++;
+                        fireSizesHistory[finalSize] = (fireSizesHistory[finalSize] || 0) + 1;
+                        if (finalSize > maxRecordedSize) maxRecordedSize = finalSize;
+                    }
+                    delete fireClusters[clusterId];
+                }
+            }
+
+            // 3. Tree Growth Phase
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    if (nextGrid[r][c] === 0 && Math.random() < p) {
+                        nextGrid[r][c] = 1;
+                    }
+                }
+            }
+
+            // 4. Lightning Strike Phase
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    if (nextGrid[r][c] === 1 && Math.random() < f) {
+                        nextGrid[r][c] = 2; // Ignite target cell
+                        let newClusterId = Math.floor(Math.random() * 100000000);
+                        nextClusterMap[r][c] = newClusterId;
+                        fireClusters[newClusterId] = 1; // Count initial struck tree
+
+                        activeLightnings.push({ r, c, timer: 3 }); // Visual strike line
+                    }
+                }
+            }
+
+            grid = nextGrid;
+            activeClusterMap = nextClusterMap;
+
+            updateStats();
+            renderForest();
+            if (stepCount % 2 === 0) renderGraph(); // Smooth graph updates
+        }
+
+        // Calculate local density for trees opacity
+        function computeLocalDensity(r, c) {
+            let trees = 0, total = 0;
+            const rad = 2;
+            for (let dr = -rad; dr <= rad; dr++) {
+                for (let dc = -rad; dc <= rad; dc++) {
+                    let nr = r + dr, nc = c + dc;
+                    if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE) {
+                        total++;
+                        if (grid[nr][nc] === 1 || grid[nr][nc] === 2) trees++;
+                    }
+                }
+            }
+            return trees / total;
+        }
+
+        // Render Forest Canvas
+        function renderForest() {
+            const width = forestCanvas.width;
+            const height = forestCanvas.height;
+            const cellW = width / GRID_SIZE;
+            const cellH = height / GRID_SIZE;
+
+            // Clear Background
+            forestCtx.fillStyle = '#070a12';
+            forestCtx.fillRect(0, 0, width, height);
+
+            // Render Cells
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    const x = c * cellW;
+                    const y = r * cellH;
+                    const state = grid[r][c];
+
+                    if (state === 1) { // Tree
+                        const density = computeLocalDensity(r, c);
+                        const alpha = 0.35 + density * 0.65;
+                        const green = Math.floor(120 + density * 120);
+                        forestCtx.fillStyle = `rgba(16, ${green}, 90, ${alpha.toFixed(2)})`;
+                        forestCtx.fillRect(x, y, cellW, cellH);
+                    } else if (state === 2) { // Burning front
+                        forestCtx.fillStyle = '#f97316';
+                        forestCtx.fillRect(x, y, cellW, cellH);
+                    } else if (fireGlow[r][c] > 0) { // Embers glow
+                        forestCtx.fillStyle = fireGlow[r][c] >= 2 ? '#ef4444' : '#78350f';
+                        forestCtx.fillRect(x, y, cellW, cellH);
+                    }
+                }
+            }
+
+            // Render Lightning strikes
+            for (let l of activeLightnings) {
+                const lx = l.c * cellW + cellW / 2;
+                const ly = l.r * cellH + cellH / 2;
+
+                forestCtx.fillStyle = '#67e8f9';
+                forestCtx.beginPath();
+                forestCtx.arc(lx, ly, cellW * 3, 0, Math.PI * 2);
+                forestCtx.fill();
+
+                forestCtx.strokeStyle = '#ffffff';
+                forestCtx.lineWidth = 2;
+                forestCtx.beginPath();
+                forestCtx.moveTo(lx + (Math.random() * 8 - 4), 0);
+                forestCtx.lineTo(lx, ly);
+                forestCtx.stroke();
+            }
+        }
+
+        // Render Log-Log Scale Chart with Binning & Linear Regression
+        function renderGraph() {
+            const width = graphCanvas.width;
+            const height = graphCanvas.height;
+
+            graphCtx.fillStyle = '#070a12';
+            graphCtx.fillRect(0, 0, width, height);
+
+            const sizes = Object.keys(fireSizesHistory).map(Number).sort((a, b) => a - b);
+            if (sizes.length === 0) {
+                slopeLabel.textContent = "0.00";
+                return;
+            }
+
+            // Logarithmic Binning
+            let binnedData = [];
+            let maxBinSize = Math.max(...sizes);
+            let binStart = 1;
+            const binFactor = 1.4;
+
+            while (binStart <= maxBinSize) {
+                let binEnd = binStart * binFactor;
+                let countSum = 0;
+                let binWidth = binEnd - binStart;
+
+                for (let s of sizes) {
+                    if (s >= binStart && s < binEnd) {
+                        countSum += fireSizesHistory[s];
+                    }
+                }
+
+                if (countSum > 0) {
+                    let avgSize = Math.sqrt(binStart * binEnd); // Geometric mean
+                    let probDensity = countSum / binWidth;      // Normalize frequency density
+                    
+                    let logX = Math.log10(avgSize);
+                    let logY = Math.log10(probDensity);
+                    binnedData.push({ x: logX, y: logY });
+                }
+
+                binStart = binEnd;
+            }
+
+            if (binnedData.length === 0) return;
+
+            // Plot Boundaries
+            let minX = 0;
+            let maxX = Math.max(3.5, Math.ceil(Math.log10(maxRecordedSize || 10)));
+            let minY = -3;
+            let maxY = Math.max(2, Math.ceil(Math.max(...binnedData.map(d => d.y))));
+
+            const padLeft = 45, padRight = 20, padTop = 25, padBottom = 40;
+            const plotW = width - padLeft - padRight;
+            const plotH = height - padTop - padBottom;
+
+            const getCanvasX = (logX) => padLeft + ((logX - minX) / (maxX - minX)) * plotW;
+            const getCanvasY = (logY) => height - padBottom - ((logY - minY) / (maxY - minY)) * plotH;
+
+            // Draw Grid Lines & Axes Labels
+            graphCtx.strokeStyle = '#1e293b';
+            graphCtx.lineWidth = 1;
+            graphCtx.fillStyle = '#64748b';
+            graphCtx.font = '10px "JetBrains Mono", monospace';
+
+            for (let xVal = Math.floor(minX); xVal <= maxX; xVal++) {
+                let cx = getCanvasX(xVal);
+                if (cx >= padLeft && cx <= width - padRight) {
+                    graphCtx.beginPath();
+                    graphCtx.moveTo(cx, padTop);
+                    graphCtx.lineTo(cx, height - padBottom);
+                    graphCtx.stroke();
+                    graphCtx.fillText(`10^${xVal}`, cx - 12, height - padBottom + 16);
+                }
+            }
+
+            for (let yVal = Math.floor(minY); yVal <= maxY; yVal++) {
+                let cy = getCanvasY(yVal);
+                if (cy >= padTop && cy <= height - padBottom) {
+                    graphCtx.beginPath();
+                    graphCtx.moveTo(padLeft, cy);
+                    graphCtx.lineTo(width - padRight, cy);
+                    graphCtx.stroke();
+                    graphCtx.fillText(`10^${yVal}`, padLeft - 34, cy + 3);
+                }
+            }
+
+            // Axis Titles
+            graphCtx.fillStyle = '#94a3b8';
+            graphCtx.font = '11px Inter, sans-serif';
+            graphCtx.fillText('Log10 (Розмір пожежі, S)', width / 2 - 55, height - 8);
+
+            graphCtx.save();
+            graphCtx.translate(14, height / 2 + 35);
+            graphCtx.rotate(-Math.PI / 2);
+            graphCtx.fillText('Log10 (Щільність частоти N(S))', 0, 0);
+            graphCtx.restore();
+
+            // Scatter Data Points
+            for (let pt of binnedData) {
+                let cx = getCanvasX(pt.x);
+                let cy = getCanvasY(pt.y);
+
+                if (cx >= padLeft && cx <= width - padRight && cy >= padTop && cy <= height - padBottom) {
+                    graphCtx.fillStyle = '#f43f5e';
+                    graphCtx.beginPath();
+                    graphCtx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+                    graphCtx.fill();
+                }
+            }
+
+            // Power Law Fit (Linear Regression)
+            if (binnedData.length >= 2) {
+                let n = binnedData.length;
+                let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
+                for (let pt of binnedData) {
+                    sumX += pt.x;
+                    sumY += pt.y;
+                    sumXY += pt.x * pt.y;
+                    sumXX += pt.x * pt.x;
+                }
+                let slope = (n * sumXY - sumX * sumY) / (n * sumXX - sumX * sumX);
+                let intercept = (sumY - slope * sumX) / n;
+
+                slopeLabel.textContent = Math.abs(slope).toFixed(2);
+
+                graphCtx.strokeStyle = '#f59e0b';
+                graphCtx.lineWidth = 2;
+                graphCtx.setLineDash([5, 4]);
+                graphCtx.beginPath();
+
+                let startX = binnedData[0].x;
+                let startY = slope * startX + intercept;
+                let endX = binnedData[binnedData.length - 1].x;
+                let endY = slope * endX + intercept;
+
+                graphCtx.moveTo(getCanvasX(startX), getCanvasY(startY));
+                graphCtx.lineTo(getCanvasX(endX), getCanvasY(endY));
+                graphCtx.stroke();
+                graphCtx.setLineDash([]);
+            }
+        }
+
+        // Update Statistics Panel
+        function updateStats() {
+            let treeCount = 0;
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    if (grid[r][c] === 1 || grid[r][c] === 2) treeCount++;
+                }
+            }
+            let density = (treeCount / (GRID_SIZE * GRID_SIZE)) * 100;
+            statDensity.textContent = density.toFixed(1) + '%';
+            statSteps.textContent = stepCount.toLocaleString();
+            statFires.textContent = totalFiresCount.toLocaleString();
+            maxFireSizeLabel.textContent = `Макс. пожежа: ${maxRecordedSize}`;
+        }
+
+        // Resize Handlers
+        function resizeCanvases() {
+            const forestRect = forestCanvas.parentElement.getBoundingClientRect();
+            forestCanvas.width = forestRect.width * window.devicePixelRatio;
+            forestCanvas.height = forestRect.height * window.devicePixelRatio;
+
+            const graphRect = graphCanvas.parentElement.getBoundingClientRect();
+            graphCanvas.width = graphRect.width * window.devicePixelRatio;
+            graphCanvas.height = graphRect.height * window.devicePixelRatio;
+
+            renderForest();
+            renderGraph();
+        }
+
+        // Main Animation Loop
+        function gameLoop(timestamp) {
+            if (!isRunning) return;
+
+            const interval = 1000 / fps;
+            if (!lastFrameTime) lastFrameTime = timestamp;
+            const delta = timestamp - lastFrameTime;
+
+            if (delta >= interval) {
+                lastFrameTime = timestamp - (delta % interval);
+                simulationStep();
+            }
+
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        // Event Listeners
+        playBtn.addEventListener('click', () => {
+            isRunning = !isRunning;
+            if (isRunning) {
+                playIcon.className = "fa-solid fa-pause";
+                playText.textContent = "Пауза";
+                playBtn.classList.remove('bg-emerald-600', 'hover:bg-emerald-500');
+                playBtn.classList.add('bg-amber-600', 'hover:bg-amber-500');
+                lastFrameTime = performance.now();
+                animationId = requestAnimationFrame(gameLoop);
+            } else {
+                playIcon.className = "fa-solid fa-play";
+                playText.textContent = "Старт";
+                playBtn.classList.remove('bg-amber-600', 'hover:bg-amber-500');
+                playBtn.classList.add('bg-emerald-600', 'hover:bg-emerald-500');
+                cancelAnimationFrame(animationId);
+            }
+        });
+
+        stepBtn.addEventListener('click', () => {
+            if (isRunning) playBtn.click();
+            simulationStep();
+        });
+
+        resetBtn.addEventListener('click', initGrid);
+
+        clearGraphBtn.addEventListener('click', () => {
+            fireSizesHistory = {};
+            maxRecordedSize = 0;
+            totalFiresCount = 0;
+            renderGraph();
+            updateStats();
+        });
+
+        pSlider.addEventListener('input', (e) => {
+            p = parseFloat(e.target.value);
+            pVal.textContent = p.toFixed(4);
+        });
+
+        fSlider.addEventListener('input', (e) => {
+            f = parseFloat(e.target.value);
+            fVal.textContent = f.toFixed(6);
+        });
+
+        speedSlider.addEventListener('input', (e) => {
+            fps = parseInt(e.target.value);
+            speedVal.textContent = `${fps} кроків/с`;
+        });
+
+        infoBtn.addEventListener('click', () => infoModal.classList.remove('hidden'));
+        closeModalBtn.addEventListener('click', () => infoModal.classList.add('hidden'));
+        closeModalFooter.addEventListener('click', () => infoModal.classList.add('hidden'));
+
+        fullscreenBtn.addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                if (document.exitFullscreen) document.exitFullscreen();
+            }
+        });
+
+        window.addEventListener('resize', resizeCanvases);
+
+        window.addEventListener('load', () => {
+            resizeCanvases();
+            initGrid();
+        });
+    </script>
+</body>
+</html>
